@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Emoji Chain 🔗</title>
+<style>
+  :root{
+    --bg:#12101f; --card:#1e1b30; --card2:#2a2545; --text:#f2eefb; --muted:#9d94c0;
+    --accent:#ffcf3f; --accent2:#7c5cff; --good:#3ddc84; --bad:#ff5470; --radius:18px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 800px at 20% -10%, #241d45 0%, var(--bg) 55%);
+    color:var(--text); min-height:100vh; display:flex; justify-content:center;
+  }
+  #app{width:100%; max-width:520px; padding:24px 18px 40px;}
+  h1{font-size:1.9rem; text-align:center; margin-bottom:4px;}
+  .tagline{text-align:center; color:var(--muted); margin-bottom:24px; font-size:.95rem;}
+  .card{background:var(--card); border-radius:var(--radius); padding:20px; margin-bottom:16px;
+        box-shadow:0 6px 24px rgba(0,0,0,.35);}
+  .btn{display:block; width:100%; border:none; border-radius:14px; padding:16px; font-size:1.05rem;
+       font-weight:700; cursor:pointer; margin-top:12px; transition:transform .08s;}
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:var(--accent); color:#231a00;}
+  .btn-secondary{background:var(--card2); color:var(--text);}
+  .btn-good{background:var(--good); color:#00310f;}
+  .btn-bad{background:var(--bad); color:#fff;}
+  .btn-ghost{background:transparent; color:var(--muted); font-weight:500; font-size:.9rem;}
+  .btn:disabled{opacity:.35; cursor:default;}
+  .mode-card{cursor:pointer; border:2px solid transparent;}
+  .mode-card:hover{border-color:var(--accent2);}
+  .mode-card h3{margin-bottom:6px;}
+  .mode-card p{color:var(--muted); font-size:.9rem; line-height:1.45;}
+  input[type=text]{width:100%; padding:14px; border-radius:12px; border:2px solid var(--card2);
+    background:var(--card2); color:var(--text); font-size:1.1rem; outline:none;}
+  input[type=text]:focus{border-color:var(--accent2);}
+  .player-row{display:flex; gap:8px; margin-bottom:8px; align-items:center;}
+  .player-row button{background:var(--bad); color:#fff; border:none; border-radius:10px;
+    width:42px; height:42px; font-size:1.1rem; cursor:pointer; flex-shrink:0;}
+  .topic-pill{display:inline-block; background:var(--accent2); color:#fff; padding:8px 18px;
+    border-radius:999px; font-weight:700; font-size:1.15rem; margin:8px 0;}
+  .center{text-align:center;}
+  .big-emoji{font-size:3.2rem; line-height:1.2; margin:12px 0; word-break:break-all;}
+  .chain-display{font-size:2.1rem; line-height:1.5; word-break:break-all; margin:10px 0;}
+  .chain-display .hot{outline:3px solid var(--accent); border-radius:8px; padding:2px;}
+  .chain-display .cut{opacity:.25; text-decoration:line-through;}
+  .muted{color:var(--muted); font-size:.9rem; line-height:1.5;}
+  .label{color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px;}
+  .picker{display:grid; grid-template-columns:repeat(8,1fr); gap:4px; max-height:210px;
+    overflow-y:auto; background:var(--card2); border-radius:12px; padding:8px; margin-top:10px;}
+  .picker button{background:none; border:none; font-size:1.5rem; cursor:pointer; padding:4px; border-radius:8px;}
+  .picker button:hover{background:rgba(255,255,255,.1);}
+  .scoreboard{width:100%; border-collapse:collapse;}
+  .scoreboard td{padding:10px 6px; border-bottom:1px solid var(--card2); font-size:1.05rem;}
+  .scoreboard td:last-child{text-align:right; font-weight:700;}
+  .crown{color:var(--accent);}
+  .vote-row{display:flex; gap:10px;}
+  .vote-row .btn{margin-top:0;}
+  .pass-screen{padding-top:12vh;}
+  .pass-screen .who{font-size:2rem; font-weight:800; margin:8px 0;}
+  .fade{animation:fade .25s ease-out;}
+  @keyframes fade{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+  .tally{display:flex; justify-content:center; gap:18px; margin:8px 0; font-size:.95rem;}
+  .eliminated{opacity:.4; text-decoration:line-through;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+
+/* ---------------- data ---------------- */
+const TOPICS = [
+  "America","Christmas","The Ocean","A Wedding","High School","The Gym","Italy","Breakfast",
+  "A Music Festival","Halloween","The Internet","Being a Parent","Monday Mornings","Las Vegas",
+  "The 90s","A First Date","Camping","Japan","A Road Trip","Winter","The Moon Landing","Pirates",
+  "A Job Interview","The Beach","London","Video Games","A Zombie Apocalypse","The Circus",
+  "Australia","Coffee","A Heist","Dinosaurs","The Future","New York City","A Rock Concert",
+  "Airport Security","The Middle Ages","Texas","A Cooking Show","The Olympics","Paris",
+  "A Haunted House","Social Media","The Wild West","A Cruise Ship","Ancient Egypt","Hollywood",
+  "A Farmers Market","Brazil","A Rainy Sunday","The Jungle","Retirement","A Baby Shower",
+  "Silicon Valley","The Renaissance","A Desert Island","Canada","Space Travel","A Superhero","Mexico"
+];
+
+const PICKER_EMOJIS = [
+"😀","😂","😍","😎","🥳","😭","😱","🤠","🤡","👻","💀","👽","🤖","👶","👮","👩‍🍳","👨‍🌾","🧙","🦸","🧛",
+"👑","🎩","💍","👗","👟","🕶️","🎓","💼","👜","🧢",
+"🐶","🐱","🦅","🦁","🐻","🐍","🦈","🐬","🦖","🐢","🐎","🦬","🐔","🦃","🐊","🦘","🐪","🐼","🦆","🐝",
+"🌵","🌴","🌊","🔥","❄️","⛄","🌈","☀️","🌙","⭐","🌋","🏔️","🍂","🌸","🌽","🎄","⚡","☔","🌪️","🍀",
+"🍔","🍕","🌭","🍟","🌮","🍜","🍣","🥐","🍞","🧀","🥩","🍗","🍩","🍦","🎂","🍿","☕","🍺","🍷","🥤",
+"⚽","🏈","🏀","⚾","🎾","🏏","🥊","🎳","⛳","🏄","🎿","🚴","🏆","🥇","🎯","🎮","🎲","🃏","🎰","🎪",
+"🚗","🚕","🚌","🚂","✈️","🚀","🛸","⛵","🚢","🚁","🏍️","🛶","🎢","🗽","🗼","🏰","⛪","🏟️","🏝️","🏜️",
+"💰","💵","💎","🛒","🏦","📈","📉","💳","🪙","🧾",
+"📱","💻","📺","📷","🎥","🎤","🎧","🎸","🎹","🥁","📚","✏️","📰","🔍","💡","🔨","🔧","⚙️","🧲","🔬",
+"🔫","💣","🗡️","🛡️","🏹","⚔️","🚬","💊","💉","🧨",
+"❤️","💔","💯","✨","🎉","🎈","🎁","🕯️","📿","🪦","🚩","🏁","🇺🇸","🎀","🔔","♻️","☮️","✝️","☪️","🕉️"
+];
+
+const MAX_CHAIN = 10;
+
+/* ---------------- state ---------------- */
+let S = {};
+function initState(){
+  S = { mode:null, players:[], scores:[], round:0, totalRounds:3, topic:"", usedTopics:[],
+        submissions:[], subIdx:0, auditOrder:[], auditIdx:0, emojiIdx:0, verdicts:[],
+        alive:[], turnIdx:0, chain:[], lastAdder:-1 };
+}
+
+/* ---------------- helpers ---------------- */
+const app = document.getElementById("app");
+function render(html){ app.innerHTML = '<div class="fade">'+html+'</div>'; window.scrollTo(0,0); }
+function esc(s){ return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function extractEmojis(str){
+  const out = [];
+  const seg = new Intl.Segmenter("en",{granularity:"grapheme"});
+  for(const {segment} of seg.segment(str)){
+    if(/\p{Extended_Pictographic}/u.test(segment) || /^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(segment)){
+      out.push(segment);
+    }
+  }
+  return out;
+}
+
+function newTopic(){
+  const avail = TOPICS.filter(t=>!S.usedTopics.includes(t));
+  const pool = avail.length ? avail : TOPICS;
+  const t = pool[Math.floor(Math.random()*pool.length)];
+  S.usedTopics.push(t);
+  S.topic = t;
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+function pickerHTML(targetFn){
+  return '<div class="picker">'+PICKER_EMOJIS.map(e=>
+    `<button type="button" onclick="${targetFn}('${e}')">${e}</button>`).join("")+"</div>";
+}
+
+/* ---------------- setup screens ---------------- */
+function screenHome(){
+  initState();
+  render(`
+    <h1>Emoji Chain 🔗</h1>
+    <p class="tagline">The party game of dubious emoji logic</p>
+    <div class="card mode-card" onclick="chooseMode('chain')">
+      <h3>🏆 Longest Chain</h3>
+      <p>Everyone secretly builds an emoji chain for the topic. Then the group audits every
+      emoji — defend your weird picks! Surviving emojis score +1, cut emojis cost −1.</p>
+    </div>
+    <div class="card mode-card" onclick="chooseMode('reaction')">
+      <h3>⚡ Chain Reaction</h3>
+      <p>Take turns adding one emoji to a shared chain. Think someone's pick is a stretch?
+      Challenge them! Lose the vote, you're out. Last player standing wins.</p>
+    </div>
+  `);
+}
+
+function chooseMode(m){ S.mode = m; screenPlayers(); }
+
+function screenPlayers(){
+  if(!S.players.length) S.players = ["",""];
+  const rows = S.players.map((p,i)=>`
+    <div class="player-row">
+      <input type="text" maxlength="14" placeholder="Player ${i+1}" value="${esc(p)}"
+        oninput="S.players[${i}]=this.value">
+      ${S.players.length>2?`<button onclick="removePlayer(${i})">✕</button>`:""}
+    </div>`).join("");
+  render(`
+    <h1>${S.mode==="chain"?"🏆 Longest Chain":"⚡ Chain Reaction"}</h1>
+    <div class="card">
+      <div class="label">Players (2–8)</div>
+      ${rows}
+      ${S.players.length<8?`<button class="btn btn-secondary" onclick="addPlayer()">+ Add player</button>`:""}
+    </div>
+    ${S.mode==="chain"?`
+    <div class="card">
+      <div class="label">Rounds</div>
+      <div class="vote-row">
+        ${[3,5,7].map(n=>`<button class="btn ${S.totalRounds===n?"btn-primary":"btn-secondary"}"
+          onclick="S.totalRounds=${n};screenPlayers()">${n}</button>`).join("")}
+      </div>
+    </div>`:""}
+    <button class="btn btn-primary" onclick="startGame()">Start game →</button>
+    <button class="btn btn-ghost" onclick="screenHome()">← Back</button>
+  `);
+}
+function addPlayer(){ S.players.push(""); screenPlayers(); }
+function removePlayer(i){ S.players.splice(i,1); screenPlayers(); }
+
+function startGame(){
+  S.players = S.players.map((p,i)=>p.trim()||("Player "+(i+1)));
+  S.scores = S.players.map(()=>0);
+  if(S.mode==="chain"){ S.round = 0; nextChainRound(); }
+  else { S.alive = S.players.map((_,i)=>i); S.turnIdx = 0; newTopic(); S.chain = []; screenReactionTurn(); }
+}
+
+/* ================= MODE A: LONGEST CHAIN ================= */
+function nextChainRound(){
+  S.round++;
+  newTopic();
+  S.submissions = S.players.map(()=>[]);
+  S.subIdx = 0;
+  screenChainPass();
+}
+
+function screenChainPass(){
+  render(`
+    <div class="center pass-screen">
+      <div class="muted">Round ${S.round} of ${S.totalRounds} · Pass the device to</div>
+      <div class="who">📲 ${esc(S.players[S.subIdx])}</div>
+      <p class="muted">No peeking, everyone else!</p>
+      <button class="btn btn-primary" onclick="screenChainInput()">I'm ${esc(S.players[S.subIdx])} — ready</button>
+    </div>
+  `);
+}
+
+let draft = [];
+function screenChainInput(){
+  draft = [];
+  render(`
+    <div class="center">
+      <div class="muted">Round ${S.round} · ${esc(S.players[S.subIdx])}</div>
+      <div class="topic-pill">${esc(S.topic)}</div>
+      <p class="muted">Build the longest chain you can <b>defend</b>.<br>
+      Every emoji gets audited: survives = <b style="color:var(--good)">+1</b>,
+      gets cut = <b style="color:var(--bad)">−1</b>. Spam at your peril! (max ${MAX_CHAIN})</p>
+    </div>
+    <div class="card">
+      <div class="chain-display center" id="draftView" style="min-height:52px">·</div>
+      <input type="text" id="emojiInput" placeholder="Type emojis here…" oninput="onDraftInput(this)">
+      ${pickerHTML("pickDraft")}
+      <button class="btn btn-secondary" onclick="draft.pop();syncDraft()">⌫ Remove last</button>
+      <button class="btn btn-primary" id="submitBtn" disabled onclick="submitChain()">Lock it in 🔒</button>
+    </div>
+  `);
+  document.getElementById("emojiInput").focus();
+}
+function onDraftInput(el){
+  const found = extractEmojis(el.value);
+  if(found.length){ for(const e of found){ if(draft.length<MAX_CHAIN) draft.push(e); } el.value=""; }
+  else if(el.value && !/\s/.test(el.value)){ /* letters typed: ignore silently */ el.value=""; }
+  syncDraft();
+}
+function pickDraft(e){ if(draft.length<MAX_CHAIN) draft.push(e); syncDraft(); }
+function syncDraft(){
+  const v = document.getElementById("draftView");
+  v.textContent = draft.length ? draft.join("") : "·";
+  document.getElementById("submitBtn").disabled = draft.length===0;
+}
+function submitChain(){
+  S.submissions[S.subIdx] = draft.slice();
+  S.subIdx++;
+  if(S.subIdx < S.players.length) screenChainPass();
+  else startAudit();
+}
+
+/* --- audit phase --- */
+function startAudit(){
+  S.auditOrder = shuffle(S.players.map((_,i)=>i));
+  S.auditIdx = 0;
+  S.verdicts = S.players.map(()=>[]);
+  render(`
+    <div class="center pass-screen">
+      <div class="big-emoji">🕵️</div>
+      <h1>Audit time!</h1>
+      <p class="muted" style="margin:12px 0">All chains are in. They'll appear <b>anonymously</b>,
+      one emoji at a time. For each emoji, the author (stay anonymous… if you can) defends it,
+      then the group votes by show of hands: does it fit the topic?</p>
+      <button class="btn btn-primary" onclick="screenAuditChain()">Start the audit →</button>
+    </div>
+  `);
+}
+
+function screenAuditChain(){
+  const who = S.auditOrder[S.auditIdx];
+  const chain = S.submissions[who];
+  if(chain.length===0){ S.auditIdx++; return afterChainAudited(); }
+  S.emojiIdx = 0;
+  screenAuditEmoji();
+}
+
+function screenAuditEmoji(){
+  const who = S.auditOrder[S.auditIdx];
+  const chain = S.submissions[who];
+  const verdicts = S.verdicts[who];
+  const view = chain.map((e,i)=>{
+    if(i===S.emojiIdx) return `<span class="hot">${e}</span>`;
+    if(i<S.emojiIdx && !verdicts[i]) return `<span class="cut">${e}</span>`;
+    return e;
+  }).join("");
+  render(`
+    <div class="center">
+      <div class="muted">Chain ${S.auditIdx+1} of ${S.players.length} · anonymous 🤫</div>
+      <div class="topic-pill">${esc(S.topic)}</div>
+      <div class="chain-display">${view}</div>
+      <div class="card">
+        <div class="big-emoji">${chain[S.emojiIdx]}</div>
+        <p class="muted">Does this fit <b>${esc(S.topic)}</b>?<br>Author: defend it! Then vote by hands — majority rules.</p>
+        <div class="vote-row" style="margin-top:14px">
+          <button class="btn btn-good" onclick="voteEmoji(true)">✓ Fits</button>
+          <button class="btn btn-bad" onclick="voteEmoji(false)">✂️ Cut it</button>
+        </div>
+      </div>
+    </div>
+  `);
+}
+
+function voteEmoji(fits){
+  const who = S.auditOrder[S.auditIdx];
+  S.verdicts[who][S.emojiIdx] = fits;
+  S.emojiIdx++;
+  if(S.emojiIdx < S.submissions[who].length) screenAuditEmoji();
+  else { S.auditIdx++; afterChainAudited(); }
+}
+
+function afterChainAudited(){
+  if(S.auditIdx < S.players.length) screenAuditChain();
+  else screenChainResults();
+}
+
+function screenChainResults(){
+  const fits = S.players.map((_,i)=> S.verdicts[i].filter(Boolean).length);
+  const cuts = S.players.map((_,i)=> S.verdicts[i].filter(v=>!v).length);
+  const roundScores = fits.map((f,i)=> f - cuts[i]);
+  roundScores.forEach((s,i)=> S.scores[i]+=s);
+  const best = Math.max(...roundScores);
+  const rows = S.players.map((p,i)=>{
+    const view = S.submissions[i].map((e,j)=> S.verdicts[i][j] ? e : `<span class="cut">${e}</span>`).join("") || "<span class='muted'>(nothing!)</span>";
+    const net = roundScores[i]>0 ? "+"+roundScores[i] : ""+roundScores[i];
+    return `<tr><td>${roundScores[i]===best&&best>0?"👑 ":""}${esc(p)}<br>
+      <span class="chain-display" style="font-size:1.4rem">${view}</span><br>
+      <span class="muted">✓ ${fits[i]} · ✂️ ${cuts[i]}</span></td>
+      <td>${net}</td></tr>`;
+  }).join("");
+  const last = S.round >= S.totalRounds;
+  render(`
+    <div class="center"><h1>Round ${S.round} results</h1>
+    <div class="topic-pill">${esc(S.topic)}</div></div>
+    <div class="card"><table class="scoreboard">${rows}</table></div>
+    <button class="btn btn-primary" onclick="${last?"screenFinal()":"nextChainRound()"}">
+      ${last?"Final scores 🏁":"Next round →"}</button>
+  `);
+}
+
+function screenFinal(){
+  const order = S.players.map((_,i)=>i).sort((a,b)=>S.scores[b]-S.scores[a]);
+  const top = S.scores[order[0]];
+  const rows = order.map(i=>`
+    <tr><td>${S.scores[i]===top?'<span class="crown">👑</span> ':""}${esc(S.players[i])}</td>
+    <td>${S.scores[i]}</td></tr>`).join("");
+  render(`
+    <div class="center"><div class="big-emoji">🎉🏆🎉</div><h1>Final scores</h1></div>
+    <div class="card"><table class="scoreboard">${rows}</table></div>
+    <button class="btn btn-primary" onclick="rematch()">Play again</button>
+    <button class="btn btn-ghost" onclick="screenHome()">← Menu</button>
+  `);
+}
+function rematch(){
+  const players = S.players.slice(); const mode = S.mode; const rounds = S.totalRounds;
+  initState(); S.players = players; S.mode = mode; S.totalRounds = rounds; startGame();
+}
+
+/* ================= MODE B: CHAIN REACTION ================= */
+function screenReactionTurn(){
+  const cur = S.alive[S.turnIdx];
+  render(`
+    <div class="center">
+      <div class="muted">${S.players.filter((_,i)=>S.alive.includes(i)).length} players left · pass to</div>
+      <div class="who" style="font-size:1.8rem;font-weight:800;margin:6px 0">📲 ${esc(S.players[cur])}</div>
+      <div class="topic-pill">${esc(S.topic)}</div>
+      <div class="chain-display">${S.chain.join(" → ")||"<span class='muted'>chain starts with you…</span>"}</div>
+    </div>
+    <div class="card">
+      <div class="label">Add ONE emoji (${esc(S.players[cur])})</div>
+      <div class="chain-display center" id="oneView" style="min-height:48px">·</div>
+      <input type="text" id="oneInput" placeholder="Type an emoji…" oninput="onOneInput(this)">
+      ${pickerHTML("pickOne")}
+      <button class="btn btn-primary" id="oneBtn" disabled onclick="submitOne()">Add to chain →</button>
+    </div>
+  `);
+}
+let oneDraft = null;
+function setOne(e){
+  if(S.chain.includes(e)){
+    document.getElementById("oneView").innerHTML = "<span class='muted' style='font-size:1rem'>Already in the chain — pick another!</span>";
+    oneDraft = null;
+  } else {
+    oneDraft = e;
+    document.getElementById("oneView").textContent = e;
+  }
+  document.getElementById("oneBtn").disabled = !oneDraft;
+}
+function onOneInput(el){
+  const found = extractEmojis(el.value);
+  if(found.length){ setOne(found[found.length-1]); el.value=""; }
+  else el.value="";
+}
+function pickOne(e){ setOne(e); }
+function submitOne(){
+  S.chain.push(oneDraft);
+  S.lastAdder = S.alive[S.turnIdx];
+  oneDraft = null;
+  screenReactionVerdict();
+}
+
+function screenReactionVerdict(){
+  const last = S.chain[S.chain.length-1];
+  const view = S.chain.map((e,i)=> i===S.chain.length-1 ? `<span class="hot">${e}</span>` : e).join(" → ");
+  render(`
+    <div class="center">
+      <div class="topic-pill">${esc(S.topic)}</div>
+      <div class="chain-display">${view}</div>
+      <div class="card">
+        <p class="muted">${esc(S.players[S.lastAdder])} played <span style="font-size:1.5rem">${last}</span>.
+        Anyone think that's a stretch?</p>
+        <button class="btn btn-good" onclick="acceptOne()">Looks fine — next player →</button>
+        <button class="btn btn-bad" onclick="screenChallengerPick()">⚡ CHALLENGE!</button>
+      </div>
+    </div>
+  `);
+}
+
+function acceptOne(){
+  S.turnIdx = (S.turnIdx+1) % S.alive.length;
+  screenReactionTurn();
+}
+
+function screenChallengerPick(){
+  const others = S.alive.filter(i=>i!==S.lastAdder);
+  render(`
+    <div class="center">
+      <h1>⚡ Challenge!</h1>
+      <p class="muted" style="margin:10px 0">Who's challenging ${esc(S.players[S.lastAdder])}'s
+      <span style="font-size:1.4rem">${S.chain[S.chain.length-1]}</span>?<br>
+      <b>Careful:</b> if the group sides with the emoji, the challenger is out instead.</p>
+    </div>
+    ${others.map(i=>`<button class="btn btn-secondary" onclick="screenChallengeVote(${i})">${esc(S.players[i])}</button>`).join("")}
+    <button class="btn btn-ghost" onclick="screenReactionVerdict()">← Never mind</button>
+  `);
+}
+
+function screenChallengeVote(challenger){
+  const last = S.chain[S.chain.length-1];
+  render(`
+    <div class="center">
+      <div class="topic-pill">${esc(S.topic)}</div>
+      <div class="big-emoji">${last}</div>
+      <div class="card">
+        <p class="muted"><b>${esc(S.players[S.lastAdder])}</b>: defend your emoji! (30 seconds, make it good)<br><br>
+        Then everyone votes by show of hands. Does <span style="font-size:1.3rem">${last}</span>
+        fit <b>${esc(S.topic)}</b>?</p>
+        <button class="btn btn-good" onclick="resolveChallenge(${challenger}, true)">
+          ✓ It fits — ${esc(S.players[challenger])} is OUT</button>
+        <button class="btn btn-bad" onclick="resolveChallenge(${challenger}, false)">
+          ✗ Total stretch — ${esc(S.players[S.lastAdder])} is OUT</button>
+      </div>
+    </div>
+  `);
+}
+
+function resolveChallenge(challenger, fits){
+  const out = fits ? challenger : S.lastAdder;
+  S.alive = S.alive.filter(i=>i!==out);
+  if(S.alive.length===1){ return screenReactionWinner(S.alive[0], out); }
+  // fresh topic + chain after each elimination; next turn = player after the eliminated one
+  render(`
+    <div class="center pass-screen">
+      <div class="big-emoji">${fits?"🛡️":"💥"}</div>
+      <h1>${esc(S.players[out])} is out!</h1>
+      <p class="muted" style="margin:10px 0">${fits
+        ? "The group backed the emoji. Bad challenge!"
+        : "The group agreed: that was a stretch."}<br>
+        ${S.alive.length} players left. New topic, fresh chain.</p>
+      <button class="btn btn-primary" onclick="nextReactionRound(${out})">Continue →</button>
+    </div>
+  `);
+}
+function nextReactionRound(eliminated){
+  newTopic();
+  S.chain = [];
+  // find next alive player after the eliminated player's old position
+  let idx = S.alive.findIndex(i=>i>eliminated);
+  if(idx===-1) idx = 0;
+  S.turnIdx = idx;
+  screenReactionTurn();
+}
+
+function screenReactionWinner(winner, lastOut){
+  render(`
+    <div class="center pass-screen">
+      <div class="big-emoji">🎉🏆🎉</div>
+      <h1>${esc(S.players[winner])} wins!</h1>
+      <p class="muted" style="margin:10px 0">Last player standing after ${esc(S.players[lastOut])} fell.</p>
+      <button class="btn btn-primary" onclick="rematch()">Play again</button>
+      <button class="btn btn-ghost" onclick="screenHome()">← Menu</button>
+    </div>
+  `);
+}
+
+/* expose for inline handlers */
+Object.assign(window,{S,chooseMode,screenPlayers,addPlayer,removePlayer,startGame,screenHome,
+  screenChainPass,screenChainInput,onDraftInput,pickDraft,syncDraft,submitChain,startAudit,
+  screenAuditChain,voteEmoji,screenChainResults,screenFinal,rematch,nextChainRound,
+  screenReactionTurn,onOneInput,pickOne,submitOne,acceptOne,screenChallengerPick,
+  screenChallengeVote,resolveChallenge,nextReactionRound});
+
+screenHome();
+</script>
+</body>
+</html>
